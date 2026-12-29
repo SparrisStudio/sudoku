@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sudoku">
+<meta name="theme-color" content="#2f5bea">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<title>Sudoku</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1320);--ink:light-dark(#14182b,#eef1ff);--blue:#2f5bea;--blue2:light-dark(#e6ecff,#1d2850);--peer:light-dark(#f1f4ff,#171d33);--line:light-dark(#14182b,#9aa6d6);--thin:light-dark(#c9d1ee,#2c3558);--sel:#ffd23f;--bad:#e5484d;--given:light-dark(#14182b,#ffffff);--user:light-dark(#2f5bea,#8fb0ff);--muted:light-dark(#5b6385,#9aa3c7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Nunito,system-ui,sans-serif;overflow-x:clip;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--blue);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 12px}
+:root{--w:max(320px,min(680px,calc(100dvh - 310px)))}
+.fsbtn{width:44px;height:44px;flex:none;border-radius:999px;background:rgba(255,255,255,.16);display:grid;place-items:center}
+.fsbtn svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.fsbtn[hidden]{display:none}
+@media (max-width:599px){.fsbtn{display:none!important}}
+.top{max-width:var(--w);margin:0 auto;display:flex;align-items:center;gap:10px}
+h1{font-size:32px;line-height:1.05;font-weight:900;margin:0;flex:1}
+.sizes{display:flex;background:rgba(255,255,255,.16);border-radius:999px;padding:3px}
+.sizes button{height:38px;padding:0 10px;border-radius:999px;font-weight:800;font-size:15px;color:#fff;white-space:nowrap}
+.sizes button[aria-pressed=true]{background:#fff;color:var(--blue)}
+.newbtn{white-space:nowrap;background:#fff;color:var(--blue);font-weight:800;border-radius:999px;padding:0 14px;height:44px}
+@media (max-width:400px){h1{font-size:26px}.top{gap:8px}.newbtn{padding:0 11px;font-size:15px}.sizes button{padding:0 8px;font-size:14px}}
+.levels{max-width:var(--w);margin:10px auto 0;display:flex;gap:6px}
+.levels button{flex:1;height:40px;border-radius:999px;font-weight:700;font-size:15px;background:rgba(255,255,255,.16);color:#fff}
+.levels button[aria-pressed=true]{background:#fff;color:var(--blue)}
+</style>
+<header>
+  <div class="top">
+    <h1>Sudoku</h1>
+    <div class="sizes" id="sizes" role="group" aria-label="Storlek">
+      <button data-n="9">9×9</button><button data-n="16">16×16</button>
+    </div>
+    <button class="fsbtn" id="fsBtn" aria-label="Helskärm" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button class="newbtn" id="newBtn">Nytt spel</button>
+  </div>
+  <div class="levels" id="levels">
+    <button data-l="easy">Lätt</button>
+    <button data-l="medium">Medel</button>
+    <button data-l="hard">Svår</button>
+    <button data-l="expert">Expert</button>
+  </div>
+  <button class="daybar" id="dayBar">Dagens utmaning</button>
+</header>
+
+<style>
+main{max-width:var(--w);margin:0 auto;padding:12px 12px calc(16px + env(safe-area-inset-bottom))}
+.stats{display:flex;justify-content:space-between;font-weight:700;color:var(--muted);font-size:15px;padding:0 2px 8px}
+.stats b{color:var(--ink)}
+.stats{align-items:center;gap:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+#recBtn{display:flex;align-items:center;gap:4px;height:32px;margin:-6px 0;padding:0 10px;border-radius:999px;background:var(--blue2);color:var(--ink);font-weight:800;position:relative}
+#recBtn::after{content:"";position:absolute;inset:-6px}
+#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));aspect-ratio:1;width:100%;border:3px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.c{position:relative;display:grid;place-items:center;border-right:1px solid var(--thin);border-bottom:1px solid var(--thin);font-size:clamp(20px,6.6vw,40px);font-weight:800;color:var(--user);aspect-ratio:1}
+.c.er{border-right:0}.c.eb{border-bottom:0}
+.c.br{border-right:2px solid var(--line)}.c.bb{border-bottom:2px solid var(--line)}
+.big #board{grid-template:repeat(16,minmax(0,1fr))/repeat(16,minmax(0,1fr));border-width:2px;border-radius:6px}
+.big .c{font-size:clamp(13px,4.1vw,21px);line-height:1;aspect-ratio:auto;min-height:0;overflow:hidden}
+.big .n{inset:0;grid-template-columns:repeat(4,1fr);font-size:clamp(5px,1.45vw,7.5px)}
+.big.zoom #view{overflow:auto;aspect-ratio:1;border-radius:6px;overscroll-behavior:contain}
+.big.zoom #board{width:200%}
+.big.zoom .c{font-size:clamp(24px,7.6vw,38px)}
+.big.zoom .n{inset:1px;font-size:clamp(9px,2.7vw,14px)}
+.c.g{color:var(--given);font-weight:900}
+.c.peer{background:var(--peer)}
+.c.same{background:var(--blue2)}
+.c.sel{background:var(--sel);color:#14182b}
+.c.bad{color:var(--bad)}
+.c.sel.bad{color:#b00012}
+.c.flash{animation:fl .5s ease}
+@keyframes fl{50%{background:#b9f0c8}}
+.n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font-size:clamp(9px,2.4vw,15px);font-weight:700;color:var(--muted);line-height:1}
+.n span{display:grid;place-items:center}
+.c.sel .n{color:#4a4f66}
+</style>
+<main>
+  <div class="stats"><b id="lvl">Medel</b><span>Fel: <b id="err">0</b></span><span>Tid: <b id="time">0:00</b></span><button id="recBtn" aria-label="Bästa tider"></button></div>
+  <div id="view"><div id="board" role="grid" aria-label="Sudokubräde"></div></div>
+
+<style>
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0 10px}
+.tools button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0;border-radius:12px;font-size:13px;font-weight:700;color:var(--muted);min-height:56px}
+.tools svg{width:24px;height:24px;stroke:var(--ink);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tools button[aria-pressed=true]{background:var(--blue);color:#fff}
+.tools button[aria-pressed=true] svg{stroke:#fff}
+.pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.pad button{height:58px;border-radius:12px;background:var(--blue2);color:var(--blue);font-size:28px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+:root[data-theme=dark] .pad button{color:#cdd9ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pad button{color:#cdd9ff}}
+.pad button small{font-size:11px;font-weight:700;color:var(--muted);margin-top:3px}
+.pad button:disabled{opacity:.3}
+.pad button:active{transform:scale(.94)}
+.notes-on .pad button{font-size:20px;font-weight:800}
+.pad button.has{box-shadow:inset 0 0 0 2px var(--blue)}
+#zoomBtn{display:none}
+.big #zoomBtn{display:flex}
+.big .tools{grid-template-columns:repeat(5,minmax(0,1fr));margin:8px 0 6px}
+.big .tools button{min-height:50px;padding:4px 0}
+.big .pad{grid-template-columns:repeat(8,minmax(0,1fr))}
+.big .pad button{height:46px;font-size:22px}
+.big.notes-on .pad button{font-size:18px}
+.big .pad button small{margin-top:1px}
+</style>
+  <div class="tools">
+    <button id="undoBtn" aria-label="Ångra"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Ångra</button>
+    <button id="eraseBtn" aria-label="Sudda"><svg viewBox="0 0 24 24"><path d="m7 21-4-4L14 6l7 7-8 8Z"/><path d="M7 21h14"/></svg>Sudda</button>
+    <button id="noteBtn" aria-pressed="false" aria-label="Anteckningar"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Anteckna</button>
+    <button id="hintBtn" aria-label="Ledtråd"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2Z"/></svg>Ledtråd</button>
+    <button id="zoomBtn" aria-pressed="false" aria-label="Zooma"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-5-5M11 8v6M8 11h6"/></svg>Zooma</button>
+  </div>
+  <div class="pad" id="pad"></div>
+</main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,14,30,.55);display:none;place-items:center;padding:20px;z-index:9}
+.ov.show{display:grid}
+.card{background:var(--bg);color:var(--ink);border-radius:20px;padding:24px;max-width:340px;width:100%;text-align:center}
+.card h2{font-size:32px;line-height:1.05;margin:0 0 8px;font-weight:900}
+.card p{margin:0 0 18px;color:var(--muted);font-weight:700}
+.card .row{display:flex;gap:8px}
+.card button{flex:1;height:48px;border-radius:999px;font-weight:800;background:var(--blue2)}
+.card button.pri{background:var(--blue);color:#fff}
+</style>
+<style>
+.daybar{max-width:var(--w);width:100%;margin:8px auto 0;height:42px;border-radius:999px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#ffd23f;color:#14182b;font-weight:800;font-size:15px}
+.daybar.klar{background:rgba(255,255,255,.16);color:#fff}
+.daybar svg{width:20px;height:20px;flex:none}
+.daybar b{flex:1;text-align:left;font-weight:800;white-space:nowrap}
+.daybar span{display:flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ic.f{fill:currentColor;stroke:none}
+#dayOv,#recOv{padding:0;place-items:stretch center;background:var(--bg);overflow-y:auto}
+.day{width:100%;max-width:520px;padding:calc(14px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))}
+.day header,.day .hd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.day h2{font-size:28px;line-height:1.05;font-weight:900;margin:0}
+.day h3{font-size:18px;font-weight:900;margin:22px 0 8px}
+.day .x{width:44px;height:44px;border-radius:50%;background:var(--blue2);display:grid;place-items:center;flex:none}
+.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.tri div{background:var(--blue2);border-radius:16px;padding:10px 4px;text-align:center;font-size:13px;font-weight:700;color:var(--muted)}
+.tri b{display:flex;justify-content:center;align-items:center;gap:4px;font-size:26px;line-height:1.1;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}
+.tri .ic{width:22px;height:22px}
+.flame{color:#f2711c}.star{color:#f0b400}
+.daybar:not(.klar) .flame{color:#c2410c}.daybar:not(.klar) .star{color:#a14a00}
+.pick{background:var(--blue);color:#fff;border-radius:20px;padding:16px}
+.pick b{display:block;font-size:20px;font-weight:900;line-height:1.15}
+.pick p{margin:4px 0 12px;font-weight:700;font-size:15px}
+.pick button{width:100%;height:50px;border-radius:999px;background:#ffd23f;color:#14182b;font-weight:900;font-size:18px}
+.bar{height:14px;border-radius:9px;background:var(--blue2);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:#f2711c;transition:width .6s ease}
+.day .sub{margin:6px 0 0;font-size:14px;font-weight:700;color:var(--muted)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal small{font-size:13px;font-weight:700;color:var(--muted)}
+.cal button{height:44px;border-radius:12px;font-weight:800;font-size:15px;display:grid;place-items:center;font-variant-numeric:tabular-nums}
+.cal button:disabled{opacity:.3}
+.cal .idag{box-shadow:inset 0 0 0 2px var(--blue)}
+.cal .ok{background:var(--blue);color:#fff}
+.cal .sen{background:var(--blue2)}
+.cal .vald{outline:3px solid var(--sel);outline-offset:-1px}
+.skins{display:grid;gap:8px}
+.skins button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px 8px 8px;border-radius:16px;background:var(--blue2);font-weight:800;text-align:left}
+.skins i{width:40px;height:40px;border-radius:12px;flex:none;position:relative}
+.skins i::after{content:"";position:absolute;inset:auto 5px 5px auto;width:13px;height:13px;border-radius:4px;background:var(--dot)}
+.skins b{flex:1;font-weight:800}
+.skins span{display:flex;align-items:center;gap:4px;font-size:15px}
+.skins .off span{color:var(--muted)}
+#ovX{margin:0 0 18px;font-weight:700}
+#ovX:empty{display:none}
+#ovX .sum{display:flex;justify-content:center;align-items:center;gap:8px;font-size:44px;line-height:1;font-weight:900;margin-bottom:12px;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+#ovX .sum .ic{width:42px;height:42px}
+#ovX .r{display:flex;justify-content:space-between;padding:5px 2px;font-size:15px}
+#ovX .r.mil{background:#ffd23f;color:#14182b;border-radius:10px;padding:8px 10px;margin-top:4px;font-weight:900}
+@keyframes pop{from{transform:scale(.3)}}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--blue2);border-radius:999px;padding:4px;margin-top:14px}
+.seg button{height:44px;border-radius:999px;font-weight:800}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.lst{list-style:none;margin:0;padding:4px 14px;border-radius:16px;background:var(--blue2)}
+.lst li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:42px;font-weight:700;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lst li b{font-size:18px;font-weight:900;color:var(--ink)}
+.lst li:first-child b{font-size:24px}
+.lst li+li{border-top:1px solid var(--thin)}
+#ovX .rek{padding:10px;border-radius:12px;background:var(--blue2);margin-top:8px}
+#ovX .rek.ny{background:#ffd23f;color:#14182b;font-weight:900;font-size:18px;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+#conf{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:20}
+:root[data-skin=skog]{--blue:#1f7a4d;--blue2:light-dark(#dcf2e5,#17372a);--peer:light-dark(#eef8f2,#13251d);--user:light-dark(#1a6e44,#7fdcab)}
+:root[data-skin=turkos]{--blue:#0b7480;--blue2:light-dark(#d9f1f3,#12363c);--peer:light-dark(#edf8f9,#112429);--user:light-dark(#0a6974,#74d9e4)}
+:root[data-skin=lavendel]{--blue:#7340cf;--blue2:light-dark(#ebe2fb,#2e2150);--peer:light-dark(#f6f1fe,#1e1833);--user:light-dark(#6a38c4,#c0a3ff)}
+:root[data-skin=guld]{--blue:#8a5c00;--blue2:light-dark(#fbeecb,#3b2d0c);--peer:light-dark(#fdf7e6,#241d10);--sel:#9fdcff;--user:light-dark(#7d5300,#ffd166)}
+@media (max-height:760px){
+ header{padding:calc(8px + env(safe-area-inset-top)) 16px 8px}.levels{margin-top:6px}.levels button{height:36px}.newbtn{height:40px}.sizes button{height:34px}
+ .daybar{height:36px;margin-top:6px}main{padding-top:8px}.stats{padding-bottom:5px}
+ .tools{margin:6px 0 4px}.tools button{min-height:48px;padding:3px 0}.pad button{height:50px}
+ .big .tools{margin:4px 0}.big .tools button{min-height:46px;padding:2px 0}.big .pad button{height:42px}
+}
+</style>
+<div class="ov" id="dayOv" role="dialog" aria-label="Dagens utmaning"><div class="day" id="dayBox"></div></div>
+<div class="ov" id="recOv" role="dialog" aria-label="Bästa tider"><div class="day" id="recBox"></div></div>
+<div class="ov" id="ov"><div class="card"><h2 id="ovT"></h2><p id="ovP"></p><div id="ovX"></div><div class="row" id="ovR"></div></div></div>
+
+<script>
+{
+const LV={easy:{n:'Lätt',holes:38,big:100},medium:{n:'Medel',holes:46,big:125},hard:{n:'Svår',holes:52,big:145},expert:{n:'Expert',holes:58,big:256}};
+const $=i=>document.getElementById(i);
+// N = brädets sida (9 eller 16), Q = rutans sida, ALL = antal celler. Ändras bara av setSize().
+let N=9,Q=3,ALL=81,PEERS=[];
+const SYM=v=>v<10?String(v):String.fromCharCode(55+v); // 10→A … 16→G
+const R=i=>Math.floor(i/N),C=i=>i%N,B=i=>Math.floor(R(i)/Q)*Q+Math.floor(C(i)/Q);
+const peersFor={};
+function geometry(n){
+  N=n;Q=Math.sqrt(n);ALL=n*n;
+  PEERS=peersFor[n]||=[...Array(ALL)].map((_,i)=>[...Array(ALL).keys()].filter(j=>j!==i&&(R(j)===R(i)||C(j)===C(i)||B(j)===B(i))));
+}
+geometry(9);
+let rnd=Math.random; // byts mot en frö-styrd slump när dagens bräde skapas
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const ok=(g,i,v)=>PEERS[i].every(j=>g[j]!==v);
+
+function fill(g){
+  const i=g.indexOf(0);if(i<0)return true;
+  for(const v of shuf([1,2,3,4,5,6,7,8,9]))if(ok(g,i,v)){g[i]=v;if(fill(g))return true}
+  g[i]=0;return false;
+}
+function count(g,lim){
+  let best=-1,bc=10;
+  for(let i=0;i<81;i++)if(!g[i]){let c=0;for(let v=1;v<10;v++)if(ok(g,i,v))c++;if(c<bc){bc=c;best=i;if(c<2)break}}
+  if(best<0)return 1;
+  let n=0;
+  for(let v=1;v<10&&n<lim;v++)if(ok(g,best,v)){g[best]=v;n+=count(g,lim-n);g[best]=0}
+  return n;
+}
+function generate(level){
+  if(N===16)return generate16(level);
+  const sol=Array(ALL).fill(0);fill(sol);
+  const p=sol.slice();let holes=0;const target=LV[level].holes;
+  for(const i of shuf([...Array(ALL).keys()])){
+    if(holes>=target)break;
+    const k=p[i];p[i]=0;
+    if(count(p.slice(),2)===1)holes++;else p[i]=k;
+  }
+  return {p,sol};
+}
+
+// 16×16: logiklösare med bitmasker. Varje bräde går att lösa steg för steg, utan att gissa.
+const FULL=0x1FFFE,bits=m=>{let c=0;while(m){m&=m-1;c++}return c},dig=b=>31-Math.clz32(b);
+const mk=()=>{const r=new Int32Array(16),c=new Int32Array(16),b=new Int32Array(16);return{r,c,b}};
+const bx=i=>(i>>6)*4+((i&15)>>2);
+const UN16=[];
+for(let u=0;u<16;u++){const a=[],b=[],c=[];for(let i=0;i<256;i++){if(i>>4===u)a.push(i);if((i&15)===u)b.push(i);if(bx(i)===u)c.push(i)}UN16.push(a,b,c)}
+// Fyller i allt som följer av ensamma kandidater. Ger 1=löst, 0=fast, -1=motsägelse.
+function logic(g,used){
+  for(;;){
+    let left=0,moved=false;
+    for(let i=0;i<256;i++)if(!g[i]){
+      const m=FULL&~(used.r[i>>4]|used.c[i&15]|used.b[bx(i)]);
+      if(!m)return -1;
+      if(m&(m-1))left++;else{put(g,used,i,m);moved=true}
+    }
+    if(moved)continue;
+    if(!left)return 1;
+    for(const u of UN16){
+      let once=0,twice=0,have=0;
+      for(const i of u){if(g[i]){have|=1<<g[i];continue}const m=FULL&~(used.r[i>>4]|used.c[i&15]|used.b[bx(i)]);twice|=once&m;once|=m}
+      if((once|have)!==FULL)return -1;
+      let s=once&~twice;
+      if(s){for(const i of u)if(!g[i]){const m=s&~(used.r[i>>4]|used.c[i&15]|used.b[bx(i)]);if(m){if(m&(m-1))return -1;put(g,used,i,m);s&=~m}}moved=true}
+    }
+    if(!moved)return 0;
+  }
+}
+function put(g,used,i,m){g[i]=dig(m);used.r[i>>4]|=m;used.c[i&15]|=m;used.b[bx(i)]|=m}
+function usedOf(g){const u=mk();for(let i=0;i<256;i++)if(g[i]){const m=1<<g[i];u.r[i>>4]|=m;u.c[i&15]|=m;u.b[bx(i)]|=m}return u}
+function full16(){
+  for(;;){
+    let nodes=0;
+    const go=g=>{
+      const used=usedOf(g),r=logic(g,used);
+      if(r===1)return g;if(r<0||++nodes>300)return null;
+      let best=-1,bm=0,bc=99;
+      for(let i=0;i<256;i++)if(!g[i]){const m=FULL&~(used.r[i>>4]|used.c[i&15]|used.b[bx(i)]),c=bits(m)+rnd()*.5;if(c<bc){bc=c;best=i;bm=m}}
+      const vs=[];for(let v=1;v<17;v++)if(bm&1<<v)vs.push(v);
+      for(const v of shuf(vs)){const h=g.slice();h[best]=v;const s=go(h);if(s)return s;if(nodes>300)return null}
+      return null;
+    };
+    const s=go(Array(256).fill(0));if(s)return s;
+  }
+}
+function generate16(level){
+  const sol=full16(),p=sol.slice(),target=LV[level].big;let holes=0;
+  for(const i of shuf([...Array(256).keys()])){
+    if(holes>=target)break;
+    const k=p[i];p[i]=0;const g=p.slice();
+    if(logic(g,usedOf(g))===1)holes++;else p[i]=k;
+  }
+  return {p,sol};
+}
+
+let S=null,timer=null;
+function newGame(level,day){
+  level=level||S?.level||'medium';
+  const {p,sol}=generate(level);
+  S={size:N,zoom:S?.zoom||false,level,puz:p,sol,val:p.slice(),notes:Array(ALL).fill(0),sel:p.indexOf(0),notesMode:false,err:0,t:0,hist:[],done:false,hints:0,...(day?{day,on:day===today()}:{})};
+  start();
+}
+// Tre sparplatser: 9×9 (den gamla nyckeln), 16×16 och dagens utmaning.
+const SLOT={9:'sudoku-v1',16:'sudoku-v1-16',day:'sudoku-v1-day'};
+function save(){if(!S)return;const k=S.day?'day':N;try{localStorage.setItem(SLOT[k],JSON.stringify(S));localStorage.setItem('sudoku-size',k)}catch(e){}}
+function load(k){try{const d=JSON.parse(localStorage.getItem(SLOT[k]));if(k==='day'?d?.day&&(valid(d,9)||valid(d,16)):valid(d,k))return d}catch(e){}return null}
+const valid=(d,n)=>!!(d&&LV[d.level]&&[d.sol,d.val,d.puz,d.notes].every(a=>Array.isArray(a)&&a.length===n*n));
+
+const board=$('board'),pad=$('pad');
+let cells=[],keys=[],edge=[];
+function setSize(n){
+  geometry(n);
+  document.body.classList.toggle('big',n===16);
+  edge=[...Array(ALL)].map((_,i)=>{const r=R(i)+1,c=C(i)+1;return 'c'+(c===N?' er':c%Q?'':' br')+(r===N?' eb':r%Q?'':' bb')});
+  board.innerHTML=edge.map((k,i)=>`<div class="${k}" data-i="${i}" role="gridcell"></div>`).join('');
+  pad.innerHTML=[...Array(N)].map((_,k)=>`<button data-v="${k+1}" aria-label="${k<9?'Siffra':'Bokstav'} ${SYM(k+1)}">${SYM(k+1)}<small></small></button>`).join('');
+  cells=[...board.children];keys=[...pad.children];
+}
+function switchSize(n){
+  if(n===N&&S&&!S.day)return;
+  if(S)save();
+  hide();
+  const level=S?.level,zoom=S?.zoom,d=load(n);
+  setSize(n);
+  if(d){S=d;S.size=n;S.hist=S.hist||[];start()}else{S=null;newGame(level);S.zoom=!!zoom&&n===16;render()}
+}
+// Vid zoom: flytta vyn så att den valda rutan syns.
+function reveal(center){
+  const v=$('view'),el=cells[S.sel];if(!S.zoom||N!==16||!el)return;
+  const x=el.offsetLeft-board.offsetLeft,y=el.offsetTop-board.offsetTop,w=el.offsetWidth,m=center?(v.clientWidth-w)/2:w;
+  v.scrollLeft=Math.min(x-m,Math.max(v.scrollLeft,x+w+m-v.clientWidth));
+  v.scrollTop=Math.min(y-m,Math.max(v.scrollTop,y+w+m-v.clientHeight));
+}
+
+function render(){
+  const s=S.sel,sv=s>=0?S.val[s]:0;
+  cells.forEach((el,i)=>{
+    const v=S.val[i],g=S.puz[i]>0;
+    el.className=edge[i]+(g?' g':'')+(i===s?' sel':s>=0&&PEERS[s].includes(i)?' peer':'')+(sv&&v===sv&&i!==s?' same':'')+(v&&!g&&v!==S.sol[i]?' bad':'');
+    if(v)el.textContent=SYM(v);
+    else if(S.notes[i]){let h='<div class="n">';for(let k=1;k<=N;k++)h+=`<span>${S.notes[i]&(1<<k)?SYM(k):''}</span>`;el.innerHTML=h+'</div>'}
+    else el.textContent='';
+  });
+  keys.forEach((b,k)=>{const v=k+1,left=N-S.val.filter((x,i)=>x===v&&x===S.sol[i]).length;b.disabled=left===0;b.lastChild.textContent=left||'';b.classList.toggle('has',s>=0&&!S.val[s]&&!!(S.notes[s]&1<<v))});
+  $('lvl').textContent=LV[S.level].n+(S.day?S.day===today()?', dagens':', '+nice(S.day):'');$('err').textContent=S.err;
+  document.querySelectorAll('#levels button').forEach(b=>b.setAttribute('aria-pressed',!S.day&&b.dataset.l===S.level));
+  document.querySelectorAll('#sizes button').forEach(b=>b.setAttribute('aria-pressed',!S.day&&+b.dataset.n===N));
+  $('zoomBtn').setAttribute('aria-pressed',!!S.zoom);document.body.classList.toggle('zoom',!!S.zoom);
+  $('noteBtn').setAttribute('aria-pressed',S.notesMode);
+  document.body.classList.toggle('notes-on',S.notesMode);
+  recBtn();tick(0);save();
+}
+function tick(d){S.t+=d;const m=Math.floor(S.t/60),sec=S.t%60;$('time').textContent=m+':'+String(sec).padStart(2,'0')}
+
+function push(){S.hist.push([S.sel,S.val[S.sel],S.notes[S.sel],PEERS[S.sel].map(j=>S.notes[j])]);if(S.hist.length>300)S.hist.shift()}
+function input(v){
+  const i=S.sel;if(S.done||auto===S||i<0||S.puz[i])return;
+  if(S.notesMode){if(S.val[i])return;push();S.notes[i]^=1<<v}
+  else{
+    if(S.val[i]===v)return;
+    push();S.val[i]=v;S.notes[i]=0;
+    if(v!==S.sol[i])S.err++;
+    else{PEERS[i].forEach(j=>S.notes[j]&=~(1<<v));flashUnits(i)}
+  }
+  render();check();
+}
+function flashUnits(i){
+  const groups=[[...Array(ALL).keys()].filter(j=>R(j)===R(i)),[...Array(ALL).keys()].filter(j=>C(j)===C(i)),[...Array(ALL).keys()].filter(j=>B(j)===B(i))];
+  const now=cells;
+  setTimeout(()=>cells===now&&groups.forEach(g=>{if(g.every(j=>S.val[j]===S.sol[j]))g.forEach(j=>{cells[j].classList.remove('flash');void cells[j].offsetWidth;cells[j].classList.add('flash')})}),0);
+}
+function erase(){const i=S.sel;if(S.done||auto===S||i<0||S.puz[i]||(!S.val[i]&&!S.notes[i]))return;push();S.val[i]=0;S.notes[i]=0;render();finish()}
+function undo(){if(auto===S)return;const h=S.hist.pop();if(!h||S.done)return;const [i,v,n,pn]=h;S.val[i]=v;S.notes[i]=n;PEERS[i].forEach((j,k)=>S.notes[j]=pn[k]);S.sel=i;render()}
+function hint(){
+  if(S.done||auto===S)return;
+  let i=S.sel;
+  if(i<0||S.puz[i]||S.val[i]===S.sol[i]){const e=[...Array(ALL).keys()].filter(j=>S.val[j]!==S.sol[j]);if(!e.length)return;i=e[Math.floor(Math.random()*e.length)]}
+  S.sel=i;S.hints=(S.hints||0)+1;reveal();push();S.val[i]=S.sol[i];S.notes[i]=0;PEERS[i].forEach(j=>S.notes[j]&=~(1<<S.sol[i]));S.puz[i]=S.sol[i];S.hist=[];flashUnits(i);render();check();
+}
+function check(){
+  if(S.val.every((v,i)=>v===S.sol[i])){
+    const old=top5(N,S.level),rows=S.day?reward():0,rec=record(old,!S.day||rows);
+    S.done=true;recBtn();save();confetti();
+    if(S.day)showReward(rows);
+    else show('Klart!',`${N}×${N}, ${LV[S.level].n.toLowerCase()}, på ${clock(S.t)} med ${S.err} fel.`,[['Bästa tider',()=>{hide();openRec()}],['Nytt spel',()=>{hide();newGame()},1]]);
+    $('ovX').insertAdjacentHTML('beforeend',rec);
+  }else finish();
+}
+function show(t,p,btns){$('ovX').innerHTML='';$('ovT').textContent=t;$('ovP').textContent=p;$('ovR').innerHTML='';btns.forEach(([l,f,pri])=>{const b=document.createElement('button');b.textContent=l;if(pri)b.className='pri';b.onclick=f;$('ovR').appendChild(b)});$('ov').classList.add('show')}
+function hide(){$('ov').classList.remove('show')}
+function askNew(level){
+  if(S&&!S.done&&S.val.some((v,i)=>v&&!S.puz[i]))show('Nytt spel?','Pågående spel försvinner.',[['Avbryt',hide],['Starta',()=>{hide();newGame(level)},1]]);
+  else newGame(level);
+}
+
+// ---------- Dagens utmaning ----------
+const ICON={
+  flame:'<svg class="ic f flame" viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 1.500-4.500 2.500-6.500C10 9 11 10.500 11 12c1.500-2 1.500-6 1-10z"/></svg>',
+  star:'<svg class="ic f star" viewBox="0 0 24 24"><path d="m12 2 3.100 6.300 6.900 1-5 4.900 1.200 6.900-6.200-3.300-6.200 3.300L7 14.200 2 9.300l6.900-1z"/></svg>',
+  check:'<svg class="ic" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>',
+  x:'<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  l:'<svg class="ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
+  r:'<svg class="ic" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>',
+};
+const PLAN=[['easy',16],['easy',9],['medium',9],['medium',9],['hard',9],['medium',9],['expert',9]]; // söndag … lördag
+const BASE={easy:20,medium:30,hard:40,expert:60},BIG=60;
+const MILES={3:30,7:75,14:150,30:300,60:500,100:1000};
+const SKINS=[['hav','Hav',0,'#2f5bea','#ffd23f'],['skog','Skog',100,'#1f7a4d','#ffd23f'],['turkos','Turkos',200,'#0b7480','#ffd23f'],['lavendel','Lavendel',350,'#7340cf','#ffd23f'],['guld','Guld',600,'#8a5c00','#9fdcff']];
+const MON=['januari','februari','mars','april','maj','juni','juli','augusti','september','oktober','november','december'];
+const p2=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const dparse=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d,12)};
+const today=()=>dkey(new Date());
+const prev=k=>{const d=dparse(k);d.setDate(d.getDate()-1);return dkey(d)};
+const nice=k=>{const d=dparse(k);return `${d.getDate()} ${MON[d.getMonth()]}`};
+const clock=t=>`${Math.floor(t/60)}:${p2(t%60)}`;
+const plan=k=>PLAN[dparse(k).getDay()];
+const base=k=>{const [l,n]=plan(k);return n===16?BIG:BASE[l]};
+
+// Sparas som listor över vad som är klart. Stjärnorna räknas alltid ut från dem,
+// så två enheter kan slås ihop utan att något tappas eller räknas dubbelt.
+const RK='sudoku-rewards';
+function cleanR(r){
+  const o={done:{},mile:[],skins:['hav'],skin:'hav',at:0,best:{}};if(!r||typeof r!=='object')return o;
+  for(const [k,v] of Object.entries(r.done||{}))if(/^\d{4}-\d\d-\d\d$/.test(k)&&v)o.done[k]={t:+v.t||0,e:+v.e||0,h:+v.h||0,s:+v.s||0,ok:!!v.ok};
+  o.mile=Object.keys(MILES).map(Number).filter(m=>(r.mile||[]).includes(m));
+  o.skins=SKINS.map(s=>s[0]).filter(s=>s==='hav'||(r.skins||[]).includes(s));
+  if(o.skins.includes(r.skin))o.skin=r.skin;o.at=+r.at||0;
+  for(const n of [9,16])for(const l in LV){
+    const seen=new Set(),a=(Array.isArray(r.best?.[n+l])?r.best[n+l]:[]).map(v=>({t:+v?.t||0,e:+v?.e||0,a:+v?.a||0}))
+      .filter(v=>v.t>0&&v.a>0&&!seen.has(v.a)&&seen.add(v.a)).sort(fast).slice(0,5);
+    if(a.length)o.best[n+l]=a;
+  }
+  return o;
+}
+const fast=(x,y)=>x.t-y.t||x.a-y.a;
+let RW;try{RW=cleanR(JSON.parse(localStorage.getItem(RK)))}catch(e){RW=cleanR(null)}
+const stars=()=>Object.values(RW.done).reduce((a,v)=>a+v.s,0)+RW.mile.reduce((a,m)=>a+MILES[m],0)-SKINS.reduce((a,s)=>a+(RW.skins.includes(s[0])?s[2]:0),0);
+function streak(){let k=today(),n=0;if(!RW.done[k]?.ok)k=prev(k);while(RW.done[k]?.ok){n++;k=prev(k)}return n}
+function bestStreak(){let b=0;for(const k in RW.done){if(!RW.done[k].ok)continue;let n=0,q=k;while(RW.done[q]?.ok){n++;q=prev(q)}b=Math.max(b,n)}return b}
+
+// ---------- Bästa tider ----------
+// Vanliga spel sparas i RW.best. Dagens tider finns redan i RW.done och hämtas därifrån.
+function top5(n,l){
+  const a=[...(RW.best[n+l]||[])];
+  for(const [k,v] of Object.entries(RW.done)){const p=plan(k);if(p[0]===l&&p[1]===n&&!v.h&&v.t>0)a.push({t:v.t,e:v.e,a:+dparse(k),day:1})}
+  return a.sort(fast).slice(0,5);
+}
+// Körs när ett spel är löst. "first" är falskt när en dag spelas om. Ger raden till vinstrutan.
+function record(old,first){
+  if(S.hints)return '<div class="rek">Ledtråd använd, så tiden räknas inte.</div>';
+  if(!first)return '';
+  if(!S.day&&S.t>0){const k=N+S.level;(RW.best[k]||=[]).push({t:S.t,e:S.err,a:Date.now()});RW=cleanR(RW);keep()}
+  if(!old.length||S.t<old[0].t)return `<div class="rek ny">Nytt rekord!${old.length?` Förra: ${clock(old[0].t)}`:''}</div>`;
+  const place=old.filter(v=>v.t<=S.t).length+1;
+  return `<div class="rek">${place<6?`Plats ${place} på topplistan. `:''}Rekord: ${clock(old[0].t)}</div>`;
+}
+const CUP='<svg class="ic" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v5M8 21h8"/></svg>';
+function recBtn(){const b=top5(N,S.level)[0];$('recBtn').innerHTML=CUP+(b?clock(b.t):'–')}
+let recN=9;
+function recPanel(){
+  $('recBox').innerHTML=`<div class="hd"><h2>Bästa tider</h2><button class="x" data-a="stang" aria-label="Stäng">${ICON.x}</button></div>
+  <div class="seg">${[9,16].map(n=>`<button data-n="${n}" aria-pressed="${n===recN}">${n}×${n}</button>`).join('')}</div>`+
+  Object.entries(LV).map(([l,v])=>{const a=top5(recN,l);return `<h3>${v.n}</h3>`+(a.length?`<ol class="lst">${a.map((x,i)=>{const d=new Date(x.a);return `<li><span>${i+1}</span><b>${clock(x.t)}</b><span>${x.e} fel, ${d.getDate()} ${MON[d.getMonth()].slice(0,3)}${x.day?', dagens':''}</span></li>`}).join('')}</ol>`:'<p class="sub" style="margin:0">Ingen tid än.</p>')}).join('')+
+  '<p class="sub" style="margin-top:18px">De fem snabbaste per nivå. Spel där du tar en ledtråd räknas inte.</p>';
+}
+
+// ---------- Fyll i resten när bara en siffra eller bokstav återstår ----------
+let auto=null; // spelet som fylls i just nu
+function finish(){
+  if(!S||S.done||auto===S)return;
+  const g=S,e=[...Array(ALL).keys()].filter(i=>g.val[i]!==g.sol[i]);
+  if(!e.length||!e.every(i=>!g.val[i]&&g.sol[i]===g.sol[e[0]]))return;
+  auto=g;let k=0;
+  const step=()=>{
+    if(S!==g){if(auto===g)auto=null;return}
+    if(k===e.length){auto=null;check();return}
+    const i=e[k++];g.val[i]=g.sol[i];g.notes[i]=0;g.sel=i;render();reveal();
+    if(!calm())cells[i].animate([{transform:'scale(1.7)'},{transform:'none'}],{duration:260,easing:'ease-out'});
+    setTimeout(step,110);
+  };
+  setTimeout(step,350);
+}
+
+function keep(){try{localStorage.setItem(RK,JSON.stringify(RW))}catch(e){}}
+const skin=()=>{document.documentElement.dataset.skin=RW.skin;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.documentElement).getPropertyValue('--blue').trim()||'#2f5bea'};
+
+function dayBar(){
+  const k=today(),d=RW.done[k],b=$('dayBar');b.dataset.k=k;
+  b.classList.toggle('klar',!!d);
+  b.innerHTML=(d?ICON.check:'<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>')+`<b>${d?'Dagens är klar':'Dagens utmaning'}</b><span>${ICON.flame}${streak()}</span><span>${ICON.star}${stars()}</span>`;
+  b.setAttribute('aria-label',`${d?'Dagens utmaning är klar':'Dagens utmaning'}. Svit ${streak()}, ${stars()} stjärnor`);
+}
+let pickK=today(),cy,cm;
+function openDay(){pickK=today();const d=new Date();cy=d.getFullYear();cm=d.getMonth();dayPanel();$('dayOv').classList.add('show');$('dayOv').scrollTop=0}
+const closeDay=()=>{$('dayOv').classList.remove('show')};
+const daySave=k=>{const d=load('day');return d&&d.day===k&&!d.done?d:null};
+function dayPanel(){
+  const t=today(),st=streak(),[l,n]=plan(pickK),rec=RW.done[pickK],late=pickK<t,run=!rec&&daySave(pickK);
+  const next=Object.keys(MILES).map(Number).find(m=>!RW.mile.includes(m)&&m>st),max=late&&!run?.on?base(pickK)/2:base(pickK)+20+Math.min(20,2*(st+(RW.done[t]?.ok?0:1)));
+  const first=new Date(cy,cm,1),off=(first.getDay()+6)%7,days=new Date(cy,cm+1,0).getDate(),now=new Date();
+  let cal='';for(let i=0;i<off;i++)cal+='<span></span>';
+  for(let i=1;i<=days;i++){
+    const k=`${cy}-${p2(cm+1)}-${p2(i)}`,d=RW.done[k];
+    cal+=`<button data-k="${k}" class="${d?(d.ok?'ok':'sen'):''}${k===t?' idag':''}${k===pickK?' vald':''}" ${k>t?'disabled':''} aria-label="${nice(k)}${d?', klar':''}">${d?ICON.check:i}</button>`;
+  }
+  $('dayBox').innerHTML=`<div class="hd"><h2>Dagens utmaning</h2><button class="x" data-a="stang" aria-label="Stäng">${ICON.x}</button></div>
+  <div class="tri"><div><b>${ICON.flame}${st}</b>Svit</div><div><b>${bestStreak()}</b>Bästa svit</div><div><b>${ICON.star}${stars()}</b>Stjärnor</div></div>
+  <div class="pick"><b>${pickK===t?'Idag, ':''}${nice(pickK)}</b><p>${LV[l].n} ${n}×${n}. ${rec?`Klar på ${clock(rec.t)}, gav ${rec.s} stjärnor.`:`Ger ${late&&!run?.on?`${max} stjärnor (halv belöning i efterhand).`:`upp till ${max} stjärnor.`}`}</p><button data-a="spela">${rec?'Spela igen':run?'Fortsätt':'Spela'}</button></div>
+  <h3>${next?`Nästa svitbonus: ${next} dagar`:'Alla svitbonusar är tagna'}</h3>
+  ${next?`<div class="bar"><i style="width:${Math.min(100,st/next*100)}%"></i></div><p class="sub">${Math.min(st,next)} av ${next} dagar i rad. Bonus: ${MILES[next]} stjärnor.</p>`:''}
+  <div class="hd" style="margin-top:18px"><button class="x" data-a="bak" aria-label="Föregående månad">${ICON.l}</button><b style="font-weight:900;font-size:18px">${MON[cm][0].toUpperCase()+MON[cm].slice(1)} ${cy}</b><button class="x" data-a="fram" aria-label="Nästa månad" ${cy*12+cm>=now.getFullYear()*12+now.getMonth()?'disabled style="opacity:.3"':''}>${ICON.r}</button></div>
+  <div class="cal" style="margin-top:8px">${['M','T','O','T','F','L','S'].map(x=>`<small>${x}</small>`).join('')}${cal}</div>
+  <h3>Teman</h3><div class="skins">${SKINS.map(([id,name,cost,c,dot])=>{const own=RW.skins.includes(id),on=RW.skin===id,can=stars()>=cost;
+    return `<button data-skin="${id}" class="${own||can?'':'off'}" aria-pressed="${on}"><i style="background:${c};--dot:${dot}"></i><b>${name}</b><span>${on?ICON.check+'Vald':own?'Använd':ICON.star+(can?`Lås upp för ${cost}`:`${stars()} av ${cost}`)}</span></button>`}).join('')}</div>
+  <p class="sub" style="margin-top:16px">Svit och stjärnor sparas på den här enheten.</p>`;
+}
+function playDay(k,sure){
+  const d=load('day');
+  if(d&&d.day===k&&!d.done){closeDay();if(S&&!S.day)save();setSize(d.sol.length===256?16:9);S=d;S.hist=S.hist||[];start();return}
+  if(!sure&&d&&d.day&&!d.done&&d.val.some((v,i)=>v&&!d.puz[i])){
+    closeDay();show('Byta utmaning?',`Du har en påbörjad från ${nice(d.day)}. Den försvinner.`,[['Avbryt',()=>{hide();$('dayOv').classList.add('show')}],['Byt',()=>{hide();playDay(k,true)},1]]);return;
+  }
+  closeDay();if(S)save();
+  const [level,n]=plan(k);setSize(n);
+  rnd=seeded('sudoku-dagens-'+k);
+  try{newGame(level,k)}finally{rnd=Math.random}
+}
+function seeded(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);
+  return()=>{h=h+0x6D2B79F5|0;let t=Math.imul(h^h>>>15,1|h);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+// Delar ut belöningen en gång per dag. Ger raderna som visas i vinstrutan.
+function reward(){
+  const k=S.day;if(RW.done[k])return null;
+  const ok=!!S.on,b=base(k),rows=[[`${LV[S.level].n} ${N}×${N}`,ok?b:b/2]];
+  RW.done[k]={t:S.t,e:S.err,h:S.hints||0,s:0,ok};
+  if(ok){
+    let n=0,q=k;while(RW.done[q]?.ok){n++;q=prev(q)}
+    if(!S.err)rows.push(['Inga fel',10]);
+    if(!S.hints)rows.push(['Inga ledtrådar',10]);
+    rows.push([`Svit, ${n} ${n===1?'dag':'dagar'}`,Math.min(20,2*n)]);
+    RW.done[k].s=rows.reduce((a,r)=>a+r[1],0);
+    for(const m of Object.keys(MILES).map(Number))if(n>=m&&!RW.mile.includes(m)){RW.mile.push(m);rows.push([`${m} dagar i rad!`,MILES[m],1])}
+  }else RW.done[k].s=rows[0][1];
+  keep();dayBar();return rows;
+}
+function showReward(rows){
+  const back=[['Stäng',hide],['Till kalendern',()=>{hide();openDay()},1]],p=`${clock(S.t)} med ${S.err} fel.`;
+  if(!rows){show('Klart!',p+' Den här dagen är redan belönad.',back);return}
+  show(S.on?'Dagens är klar!':'Utmaning klar!',p,back);
+  const sum=rows.reduce((a,r)=>a+r[1],0);
+  $('ovX').innerHTML=`<div class="sum">${ICON.star}<span id="ovN">+${sum}</span></div>`+rows.map(r=>`<div class="r${r[2]?' mil':''}"><span>${r[0]}</span><span>+${r[1]}</span></div>`).join('');
+  if(!calm()){const t0=performance.now(),f=t=>{const e=$('ovN');if(!e)return;const q=Math.min(1,(t-t0)/900);e.textContent='+'+Math.round(sum*q);if(q<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+}
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+function confetti(){
+  if(calm())return;
+  $('conf')?.remove();const c=document.createElement('canvas');c.id='conf';document.body.appendChild(c);
+  const w=c.width=innerWidth,h=c.height=innerHeight,x=c.getContext('2d'),cols=['#ffd23f','#2f5bea','#f2711c','#2fbf71','#e84393','#ffffff'];
+  const ps=[...Array(130)].map((_,i)=>({x:w*(i%2),y:h*.55,vx:(i%2?-1:1)*(120+Math.random()*420),vy:-350-Math.random()*550,r:Math.random()*6,s:6+Math.random()*7,c:cols[i%6]}));
+  const t0=performance.now();let last=t0,life=0;
+  (function f(t){const d=Math.max(0,Math.min(.04,(t-last)/1000));last=t;life=(t-t0)/1000;x.clearRect(0,0,w,h);
+    for(const p of ps){p.vy+=900*d;p.vx*=1-.8*d;p.x+=p.vx*d;p.y+=p.vy*d;p.r+=6*d;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.globalAlpha=Math.max(0,Math.min(1,3-life));x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/3,p.s,p.s*.66);x.restore()}
+    if(life<3&&c.isConnected)requestAnimationFrame(f);else c.remove()})(last);
+}
+
+$('dayBar').onclick=openDay;
+function openRec(){recN=N;recPanel();$('recOv').classList.add('show');$('recOv').scrollTop=0}
+$('recBtn').onclick=openRec;
+$('recOv').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.n){recN=+b.dataset.n;recPanel()}else $('recOv').classList.remove('show')});
+$('dayOv').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const {a,k,skin:id}=b.dataset;
+  if(k){pickK=k;dayPanel()}
+  else if(id){
+    const it=SKINS.find(x=>x[0]===id);
+    if(!RW.skins.includes(id)){if(stars()<it[2])return;RW.skins.push(id);confetti()}
+    RW.skin=id;RW.at=Date.now();keep();skin();dayBar();dayPanel();
+  }
+  else if(a==='stang')closeDay();
+  else if(a==='spela')playDay(pickK);
+  else if(a==='bak'||a==='fram'){cm+=a==='bak'?-1:1;if(cm<0){cm=11;cy--}if(cm>11){cm=0;cy++}dayPanel()}
+});
+addEventListener('visibilitychange',()=>{if(!document.hidden)dayBar()});
+// Nivå och Nytt spel gäller vanliga spel: lämna först utmaningen, som ligger kvar sparad.
+const leaveDay=()=>{if(S.day)switchSize(N)};
+
+board.addEventListener('click',e=>{const c=e.target.closest('.c');if(c){S.sel=+c.dataset.i;render()}});
+pad.addEventListener('click',e=>{const b=e.target.closest('button');if(b)input(+b.dataset.v)});
+{const d=document.documentElement,req=d.requestFullscreen||d.webkitRequestFullscreen,
+  fsNow=()=>document.fullscreenElement||document.webkitFullscreenElement,
+  alone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone,fb=$('fsBtn');
+  if(req&&!alone&&(document.fullscreenEnabled||document.webkitFullscreenEnabled))fb.hidden=false;
+  fb.onclick=()=>{try{if(fsNow())(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{const p=req.call(d);p&&p.catch&&p.catch(()=>{fb.hidden=true})}}catch(e){fb.hidden=true}};
+}
+$('eraseBtn').onclick=erase;$('undoBtn').onclick=undo;$('hintBtn').onclick=hint;
+$('noteBtn').onclick=()=>{S.notesMode=!S.notesMode;render()};
+$('newBtn').onclick=()=>{leaveDay();askNew()};
+$('zoomBtn').onclick=()=>{S.zoom=!S.zoom;render();reveal(true)};
+$('sizes').addEventListener('click',e=>{const b=e.target.closest('button');if(b)switchSize(+b.dataset.n)});
+$('levels').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const was=S.day;leaveDay();if(was&&S.level===b.dataset.l&&!S.done)return;askNew(b.dataset.l)});
+addEventListener('keydown',e=>{
+  if(!S)return;const k=e.key;
+  if(document.querySelector('.ov.show')){if(k==='Escape'){closeDay();$('recOv').classList.remove('show')}return}
+  if((e.metaKey||e.ctrlKey||e.altKey)&&k!=='z')return;
+  if(/^[1-9]$/.test(k))input(+k);
+  else if(N===16&&/^[a-g]$/i.test(k))input(k.toUpperCase().charCodeAt(0)-55);
+  else if(k==='Backspace'||k==='Delete'||k==='0')erase();
+  else if(k==='n'||k==='N'){S.notesMode=!S.notesMode;render()}
+  else if(k.startsWith('Arrow')){let i=S.sel<0?0:S.sel,r=R(i),c=C(i);if(k==='ArrowUp')r=(r+N-1)%N;if(k==='ArrowDown')r=(r+1)%N;if(k==='ArrowLeft')c=(c+N-1)%N;if(k==='ArrowRight')c=(c+1)%N;S.sel=r*N+c;render();reveal();e.preventDefault()}
+  else if((e.metaKey||e.ctrlKey)&&k==='z')undo();
+});
+
+function start(){
+  render();reveal(true);finish();
+  clearInterval(timer);
+  timer=setInterval(()=>{if(!S.done&&auto!==S&&!document.hidden&&!document.querySelector('.ov.show')){tick(1);if($('dayBar').dataset.k!==today())dayBar();if(S.t%5===0)save()}},1000);
+}
+function boot(){
+  let k='9';try{k=localStorage.getItem('sudoku-size')||'9'}catch(e){}
+  let d=load(k);
+  if(d?.day&&d.done)d=load(9); // en färdig utmaning öppnas inte igen
+  setSize(d?d.sol.length===256?16:9:k==='16'?16:9);
+  skin();dayBar();
+  if(d){S=d;S.size=N;S.hist=S.hist||[];start()}else newGame('medium');
+}
+addEventListener('pagehide',save);
+boot();
+}
+</script>
+</body>
+</html>
